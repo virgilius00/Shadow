@@ -1,0 +1,28 @@
+{
+  "name": "Shadowbound RPG",
+  "short_name": "Shadowbound",
+  "description": "Dark Fantasy RPG — Warrior, Ranger, Mage. 5 zone, idle + active combat.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#05040a",
+  "theme_color": "#05040a",
+  "lang": "ro",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "entertainment"],
+  "screenshots": [],
+  "prefer_related_applications": false
+}

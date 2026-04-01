@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shadowbound RPG</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#05040a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shadowbound">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-startup-image" href="icon-512.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Shadowbound">
+
+<script>
+// Register service worker for offline play
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js')
+      .then(()=>console.log('[PWA] Service Worker registered'))
+      .catch(e=>console.warn('[PWA] SW failed:', e));
+  });
+}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:#05040a;font-family:'Georgia',serif;}
+canvas{display:block;image-rendering:pixelated;}
+button{cursor:pointer;font-family:'Georgia',serif;border:none;background:none;}
+
+/* ─── SCREENS ─── */
+.SCR{position:fixed;inset:0;display:none;z-index:10;}
+.SCR.ON{display:flex;flex-direction:column;}
+#COVER{position:fixed;inset:0;background:#000;z-index:9999;pointer-events:none;opacity:0;transition:opacity .3s;}
+
+/* ─── MENU ─── */
+#S_MENU{background:radial-gradient(ellipse at 50% 28%,#1a0a2e,#05040a 68%);align-items:center;justify-content:center;}
+#S_MENU canvas{position:absolute;inset:0;z-index:0;pointer-events:none;}
+.m-logo{position:relative;z-index:2;font-size:clamp(26px,7.5vw,52px);font-weight:bold;letter-spacing:5px;color:#e8c96e;text-align:center;margin-bottom:4px;text-shadow:0 0 28px rgba(232,201,110,.8);animation:GL 2.8s ease-in-out infinite alternate;}
+@keyframes GL{to{text-shadow:0 0 50px #e8c96e,0 0 100px rgba(232,201,110,.4),0 0 140px rgba(139,26,26,.25);}}
+.m-sub{position:relative;z-index:2;font-style:italic;font-size:clamp(9px,2.5vw,13px);color:#6b5f9a;letter-spacing:5px;margin-bottom:40px;}
+.m-btn{position:relative;z-index:2;font-size:clamp(11px,3.2vw,14px);letter-spacing:3px;color:#ccc0a0;background:linear-gradient(135deg,#1a1728,#13111e);border:1px solid #2a2440;padding:13px 48px;margin:4px 0;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);min-width:210px;text-align:center;transition:.2s;}
+.m-btn:hover,.m-btn:active{background:linear-gradient(135deg,#2e2845,#1a1728);color:#e8c96e;border-color:#c8a44a;}
+.m-btn.prim{background:linear-gradient(135deg,#2e1a0a,#1a0d06);border-color:#e8874f;color:#e8874f;}
+
+/* ─── CLASS SELECT ─── */
+#S_CLASS{background:linear-gradient(180deg,#05040a,#0d0a1a);padding:0 8px 10px;align-items:center;}
+.cs-t{font-size:clamp(13px,3.8vw,19px);color:#c8a44a;text-align:center;padding:12px 0 2px;letter-spacing:3px;}
+.cs-s{font-style:italic;font-size:9px;color:#6a6050;margin-bottom:12px;text-align:center;}
+.cc-row{display:flex;gap:6px;justify-content:center;flex:1;width:100%;}
+.CC{flex:1;min-width:85px;max-width:155px;border:2px solid #2a2440;background:#181626;display:flex;flex-direction:column;cursor:pointer;transition:.2s;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));}
+.CC.W{border-color:#b85c38;}.CC.R{border-color:#4a7c59;}.CC.M{border-color:#6b4a9a;}
+.CC.SEL.W{border-color:#e8874f;box-shadow:0 0 22px rgba(232,135,79,.38);transform:translateY(-3px);}
+.CC.SEL.R{border-color:#6fba87;box-shadow:0 0 22px rgba(111,186,135,.38);transform:translateY(-3px);}
+.CC.SEL.M{border-color:#9b72cc;box-shadow:0 0 22px rgba(155,114,204,.38);transform:translateY(-3px);}
+.cc-art{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:38px;}
+.CC.W .cc-art{background:radial-gradient(ellipse at 50% 80%,#2e0e06,#0d0b14);}
+.CC.R .cc-art{background:radial-gradient(ellipse at 50% 80%,#062e14,#0d0b14);}
+.CC.M .cc-art{background:radial-gradient(ellipse at 50% 80%,#12062e,#0d0b14);}
+.cc-info{padding:7px 8px 9px;flex:1;}
+.cc-nm{font-size:clamp(10px,3vw,13px);font-weight:bold;letter-spacing:2px;margin-bottom:2px;}
+.CC.W .cc-nm{color:#e8874f;}.CC.R .cc-nm{color:#6fba87;}.CC.M .cc-nm{color:#9b72cc;}
+.cc-d{font-style:italic;font-size:8px;color:#6a6050;line-height:1.45;margin-bottom:5px;}
+.sb{display:flex;align-items:center;gap:3px;margin-bottom:2px;}
+.sb-l{font-family:'Courier New',monospace;font-size:6px;color:#6a6050;width:20px;}
+.sb-t{flex:1;height:3px;background:#2a2440;}.sb-f{height:100%;}
+.CC.W .sb-f.s{background:#e8874f;width:90%;}.CC.W .sb-f.a{background:#e8874f;width:45%;}.CC.W .sb-f.i{background:#e8874f;width:18%;}
+.CC.R .sb-f.s{background:#6fba87;width:50%;}.CC.R .sb-f.a{background:#6fba87;width:88%;}.CC.R .sb-f.i{background:#6fba87;width:38%;}
+.CC.M .sb-f.s{background:#9b72cc;width:18%;}.CC.M .sb-f.a{background:#9b72cc;width:35%;}.CC.M .sb-f.i{background:#9b72cc;width:96%;}
+.cs-ok{font-size:clamp(11px,3.2vw,13px);letter-spacing:3px;color:#e8c96e;background:linear-gradient(135deg,#2e1f06,#1a1200);border:2px solid #c8a44a;padding:12px 44px;margin-top:10px;clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);transition:.2s;}
+.cs-ok:hover,.cs-ok:active{box-shadow:0 0 22px rgba(200,164,74,.38);}
+.cs-bk{font-size:9px;letter-spacing:2px;color:#6a6050;margin-top:7px;transition:.15s;}
+.cs-bk:hover{color:#ccc0a0;}
+
+/* ─── GAME SCREEN ─── */
+#S_GAME{background:#000;position:relative !important;}
+#GC{position:absolute;top:0;left:0;touch-action:none;}
+
+/* MODE BAR — top full width */
+#MODEBAR{
+  position:fixed;top:0;left:0;right:0;height:26px;z-index:80;
+  background:rgba(5,4,10,.92);border-bottom:1px solid #1a1628;
+  display:flex;align-items:center;padding:0 8px;gap:6px;
+}
+#MODE_PILL{font-family:'Courier New',monospace;font-size:8px;letter-spacing:2px;padding:2px 7px;border:1px solid;display:flex;align-items:center;gap:4px;}
+#MODE_PILL.A{color:#e8874f;border-color:#e8874f;background:rgba(232,135,79,.07);}
+#MODE_PILL.I{color:#2d9cdb;border-color:#2d9cdb;background:rgba(45,156,219,.07);}
+#MODE_DOT{width:5px;height:5px;border-radius:50%;animation:BLNK 1s infinite;}
+.A #MODE_DOT{background:#e8874f;}.I #MODE_DOT{background:#2d9cdb;}
+@keyframes BLNK{0%,100%{opacity:1;}50%{opacity:.1;}}
+#BTN_MODE,#BTN_MENU{font-family:'Courier New',monospace;font-size:8px;color:#6a6050;border:1px solid #2a2440;padding:2px 8px;background:rgba(5,4,10,.7);transition:.15s;}
+#BTN_MODE{margin-left:auto;}
+#BTN_MODE:hover,#BTN_MENU:hover{color:#ccc0a0;}
+
+/* HUD — anchored positions relative to game area */
+/* stats panel — top-left below mode bar */
+#H_STAT{
+  position:fixed;top:32px;left:6px;z-index:70;
+  background:rgba(5,4,10,.88);border:1px solid #2a2440;
+  padding:5px 7px;
+  clip-path:polygon(0 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%);
+}
+.pr{display:flex;align-items:center;gap:5px;margin-bottom:4px;}
+#H_PORT{width:26px;height:26px;background:#0c0a14;border:1px solid #c8a44a;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+#H_NM{font-size:9px;color:#e8c96e;font-weight:bold;line-height:1;}
+#H_CL{font-family:'Courier New',monospace;font-size:7px;color:#6a6050;margin-top:1px;}
+.hr{display:flex;align-items:center;gap:3px;margin-bottom:2px;}
+.hl{font-family:'Courier New',monospace;font-size:6px;color:#6a6050;width:14px;}
+.ht{flex:1;height:5px;background:rgba(255,255,255,.04);overflow:hidden;}
+.hf{height:100%;transition:width .35s;}
+#BHP{background:linear-gradient(90deg,#6b0f0f,#c0392b);}
+#BMP{background:linear-gradient(90deg,#1a2e6b,#5b4a8a);}
+#BXP{background:linear-gradient(90deg,#0e3d5c,#2d6fa3);}
+.hv{font-family:'Courier New',monospace;font-size:6px;color:#ccc0a0;white-space:nowrap;}
+
+/* info panel — top-right below mode bar */
+#H_INFO{
+  position:fixed;top:32px;right:6px;z-index:70;
+  display:flex;flex-direction:column;align-items:flex-end;gap:3px;
+}
+#H_LV{width:34px;height:34px;background:radial-gradient(ellipse,#2e1f06,#0d0b14);border:2px solid #c8a44a;clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#H_LVN{font-size:12px;font-weight:bold;color:#e8c96e;line-height:1;}
+.h-lt{font-family:'Courier New',monospace;font-size:5px;color:#6a6050;}
+.rr{display:flex;gap:3px;}
+.rc{font-family:'Courier New',monospace;font-size:8px;color:#ccc0a0;background:rgba(5,4,10,.8);border:1px solid #2a2440;padding:2px 5px;display:flex;align-items:center;gap:2px;}
+#H_ZB{font-size:7px;color:#c8a44a;letter-spacing:1px;background:rgba(5,4,10,.8);border:1px solid #2a2440;padding:2px 6px;}
+#H_QC{font-style:italic;font-size:8px;color:#6fba87;background:rgba(5,4,10,.8);border:1px solid #2d6b3a;padding:2px 6px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* boss bar — center top */
+#H_BOSS{
+  position:fixed;top:32px;left:50%;transform:translateX(-50%);
+  z-index:70;display:flex;flex-direction:column;align-items:center;gap:2px;
+  width:min(200px,50vw);pointer-events:none;
+}
+#H_BN{font-size:clamp(8px,2.2vw,10px);color:#bf3030;letter-spacing:1px;text-align:center;font-weight:bold;text-shadow:0 0 8px rgba(191,48,48,.5);}
+#H_BW{width:100%;height:7px;background:rgba(0,0,0,.7);border:1px solid #6b1a1a;overflow:hidden;}
+#H_BB{height:100%;background:linear-gradient(90deg,#6b0f0f,#bf3030);transition:width .4s;}
+#H_BP{font-family:'Courier New',monospace;font-size:6px;color:#bf3030;letter-spacing:1px;}
+.bfr{display:flex;gap:2px;margin-top:1px;flex-wrap:wrap;justify-content:center;}
+.bfx{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:9px;border:1px solid;position:relative;}
+.bfx.b{background:rgba(45,111,163,.18);border-color:#2d6fa3;}
+.bfx.d{background:rgba(139,26,26,.18);border-color:#8b1919;}
+.bfx span{position:absolute;bottom:0;right:0;font-family:'Courier New',monospace;font-size:5px;color:#fff;background:rgba(0,0,0,.85);padding:0 1px;line-height:1.2;}
+
+/* ── FIXED BOTTOM AREA ── */
+#BOTTOM_HUD{
+  position:fixed;bottom:0;left:0;right:0;
+  height:120px;
+  z-index:70;
+  background:linear-gradient(0deg,rgba(5,4,10,.97) 0%,rgba(5,4,10,.7) 75%,transparent 100%);
+  display:flex;align-items:flex-end;
+  padding:0 14px 14px;
+  justify-content:space-between;
+  gap:10px;
+}
+
+/* battle log — sits just above bottom controls */
+#H_LOG{
+  position:fixed;
+  bottom:126px;
+  left:8px;z-index:69;
+  width:min(170px,42vw);
+  display:flex;flex-direction:column;gap:1px;
+  pointer-events:none;
+}
+.lg{font-family:'Courier New',monospace;font-size:8px;line-height:1.5;text-shadow:0 1px 5px rgba(0,0,0,1);animation:FLI .2s ease;}
+@keyframes FLI{from{opacity:0;}to{opacity:1;}}
+.lg.n{color:#5a5040;}.lg.d{color:#bf3030;}.lg.h{color:#2d9c6b;}.lg.b{color:#e8c96e;}.lg.x{color:#2d9cdb;}
+
+/* quest panel — sits just above bottom controls, right side */
+#H_QP{
+  position:fixed;
+  bottom:126px;
+  right:8px;z-index:69;
+  background:rgba(5,4,10,.82);border:1px solid #2a2440;
+  padding:5px 7px;width:min(140px,36vw);
+  clip-path:polygon(0 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%);
+  pointer-events:none;
+}
+.qt{font-size:7px;color:#c8a44a;letter-spacing:1px;margin-bottom:3px;font-weight:bold;}
+.qm{font-style:italic;font-size:8px;color:#e8c96e;line-height:1.35;margin-bottom:2px;}
+.qs{font-style:italic;font-size:8px;color:#6a6050;line-height:1.35;margin-bottom:3px;}
+.qb{height:3px;background:#2a2440;}.qf{height:100%;background:#c8a44a;transition:width .4s;}
+
+/* ── JOYSTICK (inside BOTTOM_HUD, left) ── */
+#JOY_W{position:relative;display:flex;flex-direction:column;align-items:center;}
+#JOY_B{
+  width:88px;height:88px;border-radius:50%;
+  background:rgba(5,4,10,.5);border:2px solid rgba(200,164,74,.18);
+  position:relative;touch-action:none;flex-shrink:0;
+}
+#JOY_K{
+  width:34px;height:34px;border-radius:50%;
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse,rgba(200,164,74,.28),rgba(200,164,74,.06));
+  border:2px solid rgba(200,164,74,.4);pointer-events:none;
+}
+.jl{font-family:'Courier New',monospace;font-size:6px;color:rgba(200,164,74,.2);text-align:center;letter-spacing:2px;margin-top:2px;}
+
+/* ── SKILL BUTTONS (inside BOTTOM_HUD, right) ── */
+#SKL_G{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.SKB{
+  width:58px;height:58px;
+  background:rgba(8,6,16,.94);border:2px solid #2a2440;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  touch-action:manipulation;transition:transform .08s;position:relative;overflow:hidden;
+  clip-path:polygon(6px 0%,calc(100% - 6px) 0%,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0% calc(100% - 6px),0% 6px);
+}
+.SKB:active{transform:scale(.86);}
+.SKB.ON_CD{opacity:.45;}
+.SI{font-size:20px;pointer-events:none;}
+.SN{font-family:'Courier New',monospace;font-size:6px;color:#6a6050;pointer-events:none;margin-top:1px;}
+.SC{position:absolute;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;font-family:'Courier New',monospace;font-size:14px;font-weight:bold;color:#fff;}
+.SKB.ON_CD .SC{display:flex;}
+#SK0{border-color:#e8874f;}#SK1{border-color:#5baad4;}#SK2{border-color:#c8a44a;}#SK3{border-color:#bf3030;}
+
+/* ── IDLE OVERLAY ── */
+#IDLE_OV{
+  position:fixed;inset:0;z-index:65;
+  background:rgba(5,4,10,.85);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+}
+#IDLE_OV.ON{display:flex;}
+.it{font-size:clamp(17px,5vw,25px);font-weight:bold;color:#2d9cdb;letter-spacing:3px;}
+.is2{font-style:italic;font-size:10px;color:#6a6050;text-align:center;padding:0 14px;}
+.irow{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;}
+.ibox{background:rgba(5,4,10,.88);border:1px solid rgba(45,156,219,.22);padding:7px 13px;display:flex;flex-direction:column;align-items:center;gap:2px;}
+.iv{font-size:15px;font-weight:bold;color:#2d9cdb;}
+.il{font-family:'Courier New',monospace;font-size:7px;color:#6a6050;letter-spacing:1px;}
+.itick{font-family:'Courier New',monospace;font-size:8px;color:rgba(45,156,219,.45);animation:BLNK 1.2s infinite;}
+.ires{pointer-events:all;font-size:clamp(11px,3.2vw,13px);letter-spacing:3px;color:#e8874f;background:linear-gradient(135deg,#2e1a0a,#1a0d06);border:2px solid #e8874f;padding:11px 30px;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:.2s;}
+.ires:hover,.ires:active{box-shadow:0 0 20px rgba(232,135,79,.38);}
+
+/* damage / heal floats */
+.DMG{position:absolute;z-index:75;pointer-events:none;font-weight:bold;font-family:'Georgia',serif;animation:DUP .75s ease forwards;}
+@keyframes DUP{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-44px) scale(1.25);}}
+
+/* level up banner */
+#LV_BANNER{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:80;display:none;
+  flex-direction:column;align-items:center;
+  animation:LVPOP .6s ease forwards;
+}
+@keyframes LVPOP{0%{opacity:0;transform:translate(-50%,-50%) scale(.6);}60%{transform:translate(-50%,-50%) scale(1.1);}100%{opacity:1;transform:translate(-50%,-50%) scale(1);}}
+#LV_BANNER.ON{display:flex;}
+.lv-t{font-size:clamp(20px,6vw,30px);font-weight:bold;color:#e8c96e;letter-spacing:4px;text-shadow:0 0 20px rgba(232,201,110,.8);}
+.lv-s{font-size:12px;color:#ccc0a0;letter-spacing:2px;margin-top:3px;}
+
+/* offline popup */
+#OFF_POP{position:fixed;inset:0;z-index:200;background:rgba(5,4,10,.92);display:none;align-items:center;justify-content:center;}
+#OFF_POP.ON{display:flex;}
+.opb{background:#181626;border:2px solid #c8a44a;padding:20px 24px;max-width:280px;width:90%;text-align:center;clip-path:polygon(10px 0%,calc(100% - 10px) 0%,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0% calc(100% - 10px),0% 10px);box-shadow:0 0 46px rgba(200,164,74,.14);}
+.opt{font-size:16px;font-weight:bold;color:#e8c96e;margin-bottom:3px;}
+.ops{font-family:'Courier New',monospace;font-size:9px;color:#6a6050;margin-bottom:12px;}
+.opr{display:flex;justify-content:space-between;font-family:'Courier New',monospace;font-size:10px;padding:5px 9px;background:#0c0a14;border:1px solid #2a2440;margin-bottom:4px;}
+.opa{color:#e8c96e;}
+.opbtn{font-size:12px;letter-spacing:3px;color:#e8c96e;background:linear-gradient(135deg,#2e1f06,#1a1200);border:2px solid #c8a44a;padding:10px 28px;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);margin-top:9px;transition:.2s;}
+.opbtn:hover{box-shadow:0 0 18px rgba(200,164,74,.32);}
+</style>
+</head>
+<body>
+<div id="COVER"></div>
+
+<!-- OFFLINE POPUP -->
+<div id="OFF_POP">
+  <div class="opb">
+    <div class="opt">🌙 Recompensă Offline</div>
+    <div class="ops">Ai lipsit 4 ore și 23 minute</div>
+    <div class="opr"><span>🪙 Gold</span><span class="opa">+6,320</span></div>
+    <div class="opr"><span>🦴 Oase</span><span class="opa">+840</span></div>
+    <div class="opr"><span>⚡ XP</span><span class="opa">+2,100</span></div>
+    <div class="opr"><span>⚔ Inamici</span><span class="opa">158 uciși</span></div>
+    <button class="opbtn" id="OFF_COL">COLECTEAZĂ</button>
+  </div>
+</div>
+
+<!-- MAIN MENU -->
+<div class="SCR ON" id="S_MENU">
+  <canvas id="MC"></canvas>
+  <div class="m-logo">SHADOWBOUND</div>
+  <div class="m-sub">Chronicles of the Fallen Realm</div>
+  <button class="m-btn prim" id="B_NEW">⚔ NOUĂ AVENTURĂ</button>
+  <button class="m-btn" id="B_CONT">▶ CONTINUĂ</button>
+  <button class="m-btn" id="B_MAP">🗺 HARTA LUMII</button>
+</div>
+
+<!-- CLASS SELECT -->
+<div class="SCR" id="S_CLASS">
+  <div class="cs-t">ALEGE-ȚI DESTINUL</div>
+  <div class="cs-s">"Fiecare cale duce spre întuneric. Alege înțelept."</div>
+  <div class="cc-row">
+    <div class="CC W SEL" id="CC_W" data-cls="warrior">
+      <div class="cc-art">⚔</div>
+      <div class="cc-info">
+        <div class="cc-nm">WARRIOR</div>
+        <div class="cc-d">HP maxim, defensă solidă. Luptă corp la corp.</div>
+        <div class="sb"><span class="sb-l">STR</span><div class="sb-t"><div class="sb-f s"></div></div></div>
+        <div class="sb"><span class="sb-l">AGI</span><div class="sb-t"><div class="sb-f a"></div></div></div>
+        <div class="sb"><span class="sb-l">INT</span><div class="sb-t"><div class="sb-f i"></div></div></div>
+      </div>
+    </div>
+    <div class="CC R" id="CC_R" data-cls="ranger">
+      <div class="cc-art">🏹</div>
+      <div class="cc-info">
+        <div class="cc-nm">RANGER</div>
+        <div class="cc-d">Viteză maximă, critice. Luptă la distanță.</div>
+        <div class="sb"><span class="sb-l">STR</span><div class="sb-t"><div class="sb-f s"></div></div></div>
+        <div class="sb"><span class="sb-l">AGI</span><div class="sb-t"><div class="sb-f a"></div></div></div>
+        <div class="sb"><span class="sb-l">INT</span><div class="sb-t"><div class="sb-f i"></div></div></div>
+      </div>
+    </div>
+    <div class="CC M" id="CC_M" data-cls="mage">
+      <div class="cc-art">🔮</div>
+      <div class="cc-info">
+        <div class="cc-nm">MAGE</div>
+        <div class="cc-d">Damage magic extrem. Mana management.</div>
+        <div class="sb"><span class="sb-l">STR</span><div class="sb-t"><div class="sb-f s"></div></div></div>
+        <div class="sb"><span class="sb-l">AGI</span><div class="sb-t"><div class="sb-f a"></div></div></div>
+        <div class="sb"><span class="sb-l">INT</span><div class="sb-t"><div class="sb-f i"></div></div></div>
+      </div>
+    </div>
+  </div>
+  <button class="cs-ok" id="B_OK">INTRĂ ÎN LUPTĂ</button>
+  <button class="cs-bk" id="B_BK">← ÎNAPOI</button>
+</div>
+
+<!-- GAME -->
+<div class="SCR" id="S_GAME">
+  <!-- Canvas fills everything -->
+  <canvas id="GC"></canvas>
+
+  <!-- All HUD inside one wrapper that covers the screen -->
+  <div id="GAME_HUD" style="display:none;position:fixed;inset:0;pointer-events:none;z-index:70;">
+
+    <!-- MODE BAR — top strip -->
+    <div id="MODEBAR" style="pointer-events:all;">
+      <div id="MODE_PILL" class="A">
+        <div id="MODE_DOT"></div><span id="MODE_LBL">MOD ACTIV</span>
+      </div>
+      <button id="BTN_MENU">☰ MENIU</button>
+      <button id="BTN_MODE">⏸ IDLE</button>
+    </div>
+
+    <!-- STATS — top-left -->
+    <div id="H_STAT">
+      <div class="pr">
+        <div id="H_PORT">⚔</div>
+        <div><div id="H_NM">AERON</div><div id="H_CL">WARRIOR · LV.1</div></div>
+      </div>
+      <div class="hr"><span class="hl">HP</span><div class="ht"><div class="hf" id="BHP" style="width:100%"></div></div><span class="hv" id="VHP">800/800</span></div>
+      <div class="hr"><span class="hl">MP</span><div class="ht"><div class="hf" id="BMP" style="width:100%"></div></div><span class="hv" id="VMP">150/150</span></div>
+      <div class="hr"><span class="hl">XP</span><div class="ht"><div class="hf" id="BXP" style="width:0%"></div></div><span class="hv" id="VXP">0/500</span></div>
+    </div>
+
+    <!-- INFO — top-right -->
+    <div id="H_INFO">
+      <div id="H_LV"><div id="H_LVN">1</div><div class="h-lt">LVL</div></div>
+      <div class="rr">
+        <div class="rc">🪙<span id="VG">0</span></div>
+        <div class="rc">💎<span id="VGM">0</span></div>
+      </div>
+      <div id="H_ZB">ZONA 1 — LV.1</div>
+      <div id="H_QC">⚔ Ucide 5 inamici</div>
+    </div>
+
+    <!-- BOSS BAR — center -->
+    <div id="H_BOSS">
+      <div id="H_BN">☠ SYLVANOTH CEL PUTREZIT</div>
+      <div id="H_BW"><div id="H_BB" style="width:100%"></div></div>
+      <div id="H_BP">FAZA I · 2,400/2,400 HP</div>
+      <div class="bfr" id="BUFF_ROW">
+        <div class="bfx d">🔥<span>—</span></div>
+        <div class="bfx b">🛡<span>—</span></div>
+      </div>
+    </div>
+
+    <!-- BATTLE LOG — above controls left -->
+    <div id="H_LOG"></div>
+
+    <!-- QUEST PANEL — above controls right -->
+    <div id="H_QP">
+      <div class="qt">⚔ QUEST ACTIV</div>
+      <div class="qm" id="QM">Ucide 5 inamici din Zona 1</div>
+      <div class="qs">Side: Găsește Relicva Pierdută</div>
+      <div class="qb"><div class="qf" id="QF" style="width:0%"></div></div>
+    </div>
+
+    <!-- BOTTOM CONTROLS — joystick LEFT, skills RIGHT -->
+    <div id="BOTTOM_HUD" style="pointer-events:all;">
+      <div id="JOY_W">
+        <div id="JOY_B"><div id="JOY_K"></div></div>
+        <div class="jl">MIȘCARE</div>
+      </div>
+      <div id="SKL_G">
+        <div class="SKB" id="SK0"><span class="SI" id="SI0">⚔</span><span class="SN" id="SN0">SLASH</span><div class="SC" id="SC0">0s</div></div>
+        <div class="SKB" id="SK1"><span class="SI" id="SI1">💢</span><span class="SN" id="SN1">RAGE</span><div class="SC" id="SC1">0s</div></div>
+        <div class="SKB" id="SK2"><span class="SI" id="SI2">🛡</span><span class="SN" id="SN2">BLOCK</span><div class="SC" id="SC2">0s</div></div>
+        <div class="SKB" id="SK3"><span class="SI" id="SI3">⚡</span><span class="SN" id="SN3">WHIRL</span><div class="SC" id="SC3">0s</div></div>
+      </div>
+    </div>
+
+    <!-- IDLE OVERLAY -->
+    <div id="IDLE_OV" style="pointer-events:all;">
+      <div class="it">⏸ MOD IDLE</div>
+      <div class="is2">Personajul luptă automat.<br>Resursele cresc pasiv.</div>
+      <div class="irow">
+        <div class="ibox"><div class="iv" id="IG">+0</div><div class="il">GOLD/MIN</div></div>
+        <div class="ibox"><div class="iv" id="IX">+0</div><div class="il">XP/MIN</div></div>
+        <div class="ibox"><div class="iv" id="IK">0</div><div class="il">KILLS</div></div>
+      </div>
+      <div class="itick" id="ITICK">⚙ luptă în desfășurare...</div>
+      <button class="ires" id="I_RES">▶ REVENIRE</button>
+    </div>
+
+    <!-- LEVEL UP BANNER -->
+    <div id="LV_BANNER">
+      <div class="lv-t">LEVEL UP!</div>
+      <div class="lv-s" id="LV_S">Nivel 2</div>
+    </div>
+
+  </div><!-- /GAME_HUD -->
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════
+   DATA
+══════════════════════════════════════════════════ */
+const CLS_DEF = {
+  warrior:{ico:'⚔',col:'#e8874f',name:'AERON',
+    hp:800,hpLv:120,mp:150,mpLv:10,atk:45,atkLv:14,def:20,defLv:6,crit:.08,spd:1.0,
+    sk:[{i:'⚔',n:'SLASH',dmg:1.8,mp:0, cd:1.5,type:'melee',  col:'#e8874f'},
+        {i:'💢',n:'RAGE', dmg:0,  mp:30,cd:18, type:'buff',   col:'#ff8844',buff:'rage',dur:8},
+        {i:'🛡',n:'BLOCK',dmg:0,  mp:20,cd:10, type:'defense',col:'#5baad4',dur:3},
+        {i:'⚡',n:'WHIRL',dmg:2.4,mp:45,cd:22, type:'aoe',    col:'#ffcc44'}]},
+  ranger:{ico:'🏹',col:'#6fba87',name:'LYRA',
+    hp:560,hpLv:75,mp:180,mpLv:12,atk:55,atkLv:16,def:10,defLv:3,crit:.18,spd:1.3,
+    sk:[{i:'🏹',n:'ARROW', dmg:1.6,mp:0, cd:1.0,type:'ranged',col:'#6fba87'},
+        {i:'🗡',n:'SHADOW',dmg:3.5,mp:35,cd:14, type:'burst', col:'#3ddc84'},
+        {i:'🌿',n:'DODGE', dmg:0,  mp:25,cd:16, type:'evade', col:'#aaffcc',dur:2},
+        {i:'☠', n:'POISON',dmg:.3, mp:40,cd:25, type:'dot',   col:'#88ff44',dur:8}]},
+  mage:{ico:'🔮',col:'#9b72cc',name:'VALDRIS',
+    hp:420,hpLv:55,mp:200,mpLv:30,atk:80,atkLv:22,def:8,defLv:2,crit:.05,spd:.85,
+    sk:[{i:'🔥',n:'FIRE',  dmg:3.2,mp:40, cd:12, type:'aoe',    col:'#ff6600'},
+        {i:'❄', n:'FROST', dmg:1.8,mp:35, cd:20, type:'freeze', col:'#88ccff',dur:3},
+        {i:'⚡',n:'CHAIN', dmg:2.8,mp:50, cd:18, type:'chain',  col:'#cc88ff'},
+        {i:'💀',n:'DRAIN', dmg:1.5,mp:25, cd:8,  type:'drain',  col:'#cc44ff'}]}
+};
+
+const ZONE_THEMES = [
+  {fl:'#162412',wall:'#0a1408',acc:'#2d6b2d',torch:'#ffaa00',name:'DUMBRAVA PIERDUȚILOR'},
+  {fl:'#1a1a28',wall:'#0e0e18',acc:'#3a3a7a',torch:'#8899ff',name:'RUINELE MORNE'},
+  {fl:'#181014',wall:'#0e0808',acc:'#4a1a1a',torch:'#ff4400',name:'CATACOMBELE UMBRELOR'},
+  {fl:'#0e1c18',wall:'#080e0c',acc:'#1a3830',torch:'#00ff88',name:'MLAȘTINA PLÂNGĂTOARE'},
+  {fl:'#181028',wall:'#0e0818',acc:'#3a1a5a',torch:'#cc44ff',name:'CRIPTA REGILOR'},
+];
+
+// XP needed per level
+function xpForLevel(lv){ return Math.floor(100*Math.pow(lv,1.85)+50*lv); }
+
+// Level cap per zone (max level you can grind in each zone)
+const ZONE_MAX_LV = [10,18,28,40,50];
+
+/* ══════════════════════════════════════════════════
+   GAME STATE
+══════════════════════════════════════════════════ */
+const S = {
+  cls:'warrior', mode:'active',
+  lv:1, hp:800, hpMax:800, mp:150, mpMax:150, xp:0, xpMax:500,
+  atk:45, def:20, crit:.08,
+  gold:0, gems:0,
+  zone:1, zoneLv:1,
+  kills:0, killsGoal:5, questProg:0,
+  bossHp:100, bossMax:100, bossEngaged:false,
+  // world pos
+  wx:0, wy:0,
+  // camera
+  cx:0, cy:0,
+  // joystick
+  jx:0, jy:0, jActive:false,
+  // rage buff
+  raging:false, rageTimer:0,
+  blocking:false, blockTimer:0,
+  dodging:false, dodgeTimer:0,
+  // idle
+  iKills:0, idleGPM:0, idleXPM:0,
+  tick:0,
+  autoTimer:0,
+};
+
+/* ══════════════════════════════════════════════════
+   ENEMIES
+══════════════════════════════════════════════════ */
+const ETYPES=[
+  {i:'💀',col:'#bf3030',spd:65,hp:100,atk:12,phase:0},
+  {i:'👻',col:'#9b72cc',spd:50,hp:150,atk:10,phase:0},
+  {i:'🦴',col:'#c8a44a',spd:80,hp:75, atk:14,phase:0},
+  {i:'😈',col:'#e8874f',spd:55,hp:200,atk:16,phase:0},
+];
+let ENM=[];
+// Visual projectiles/attack effects
+let VFX=[];
+
+function mkEnemy(isBoss){
+  const t=ETYPES[Math.floor(Math.random()*ETYPES.length)];
+  const ang=Math.random()*Math.PI*2;
+  const dist=isBoss?0:(180+Math.random()*100);
+  // Scale by zone
+  const zs=1+0.4*(S.zone-1);
+  return {
+    x:S.wx+Math.cos(ang)*dist, y:S.wy+Math.sin(ang)*dist,
+    hp:t.hp*zs, max:t.hp*zs, atk:t.atk*zs, def:5*zs,
+    i:t.i, col:t.col, spd:t.spd*CLS_DEF[S.cls].spd,
+    tick:Math.random()*60, phase:Math.random()*Math.PI*2,
+    dead:false, alpha:1,
+    wx:0, wy:0,
+    atkTimer:0, atkCD:2.0+Math.random(),
+    // Visual: attack telegraph
+    telegraphing:false, telegraphTimer:0,
+    // Hit flash
+    hitFlash:0,
+    isBoss:isBoss||false,
+  };
+}
+
+function spawnEnemies(){
+  while(ENM.filter(e=>!e.dead&&!e.isBoss).length<5)
+    ENM.push(mkEnemy(false));
+}
+
+/* ══════════════════════════════════════════════════
+   CANVAS SETUP
+══════════════════════════════════════════════════ */
+const GC=document.getElementById('GC');
+const ctx=GC.getContext('2d');
+const MC=document.getElementById('MC');
+const MCX=MC.getContext('2d');
+
+function resizeGame(){
+  GC.width=window.innerWidth;
+  GC.height=window.innerHeight;
+}
+function resizeMenu(){
+  MC.width=window.innerWidth;
+  MC.height=window.innerHeight;
+}
+resizeGame(); resizeMenu();
+window.addEventListener('resize',()=>{resizeGame();resizeMenu();positionHUD();});
+
+/* ══════════════════════════════════════════════════
+   MENU BACKGROUND ANIMATION
+══════════════════════════════════════════════════ */
+let menuTick=0, menuRAF=null;
+function drawMenuBG(){
+  if(!document.getElementById('S_MENU').classList.contains('ON')){cancelAnimationFrame(menuRAF);menuRAF=null;return;}
+  menuTick++;
+  const W=MC.width,H=MC.height;
+  MCX.clearRect(0,0,W,H);
+  // Stars
+  for(let i=0;i<100;i++){
+    const x=(i*137.5)%W,y=(i*97.3+menuTick*.1)%H;
+    const a=.15+.4*Math.abs(Math.sin(i*0.7+menuTick*.018));
+    MCX.fillStyle=`rgba(200,180,140,${a})`;
+    MCX.fillRect(x,y,i%3===0?2:1,i%3===0?2:1);
+  }
+  // Castle silhouette
+  MCX.fillStyle='#0d0b14';
+  const by=H*.72;
+  MCX.fillRect(W*.28,by,W*.44,H);
+  MCX.fillRect(W*.26,by-60,W*.07,60);
+  MCX.fillRect(W*.67,by-60,W*.07,60);
+  for(let i=0;i<10;i++) MCX.fillRect(W*.28+i*(W*.044),by-10,W*.022,12);
+  // Moon glow
+  const mg=MCX.createRadialGradient(W*.1,H*.15,0,W*.1,H*.15,55);
+  mg.addColorStop(0,'rgba(180,160,100,.3)');mg.addColorStop(1,'rgba(0,0,0,0)');
+  MCX.fillStyle=mg;MCX.beginPath();MCX.arc(W*.1,H*.15,55,0,Math.PI*2);MCX.fill();
+  MCX.fillStyle='#1a1728';MCX.beginPath();MCX.arc(W*.1,H*.15,28,0,Math.PI*2);MCX.fill();
+  MCX.fillStyle='#05040a';MCX.beginPath();MCX.arc(W*.1+8,H*.15-5,23,0,Math.PI*2);MCX.fill();
+  menuRAF=requestAnimationFrame(drawMenuBG);
+}
+
+/* ══════════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════════ */
+const lerp=(a,b,t)=>a+(b-a)*t;
+function hexA(h,a){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return `rgba(${r},${g},${b},${a})`;}
+function W2S(wx,wy){return{x:wx-S.cx+GC.width/2, y:wy-S.cy+GC.height/2};}
+function dist2(ax,ay,bx,by){return Math.sqrt((ax-bx)**2+(ay-by)**2);}
+const TILE=44;
+
+/* ══════════════════════════════════════════════════
+   DRAW DUNGEON
+══════════════════════════════════════════════════ */
+function drawDungeon(){
+  const TH=ZONE_THEMES[S.zone-1]||ZONE_THEMES[0];
+  const W=GC.width,H=GC.height;
+  const c0=Math.floor((S.cx-W/2)/TILE)-1, r0=Math.floor((S.cy-H/2)/TILE)-1;
+  const cols=Math.ceil(W/TILE)+3,rows=Math.ceil(H/TILE)+3;
+  for(let r=r0;r<r0+rows;r++){
+    for(let c=c0;c<c0+cols;c++){
+      const wx=c*TILE,wy=r*TILE;
+      const sp=W2S(wx,wy);
+      const isWall=Math.abs(c)>10||Math.abs(r)>9;
+      let fc=isWall?TH.wall:TH.fl;
+      if(!isWall&&((c+r)%4===0)) fc=fc+'dd'; // slight variation
+      ctx.fillStyle=fc; ctx.fillRect(sp.x,sp.y,TILE,TILE);
+      ctx.strokeStyle='rgba(0,0,0,.2)'; ctx.lineWidth=.5;
+      ctx.strokeRect(sp.x+.5,sp.y+.5,TILE-1,TILE-1);
+      // pillars at intersections
+      if(!isWall&&c%5===0&&r%4===0){
+        const px=sp.x+TILE/2,py=sp.y+TILE/2;
+        ctx.fillStyle=TH.wall; ctx.fillRect(px-5,py-5,10,10);
+        ctx.fillStyle='rgba(255,255,255,.12)'; ctx.fillRect(px-5,py-5,3,10);
+      }
+    }
+  }
+  // Torches
+  const flk=.7+Math.sin(S.tick*.13)*.3;
+  [[0,-9*TILE],[0,9*TILE],[-10*TILE,0],[10*TILE,0]].forEach(([tx,ty])=>{
+    const sp=W2S(tx,ty);
+    if(sp.x<-60||sp.x>W+60||sp.y<-60||sp.y>H+60) return;
+    const gr=ctx.createRadialGradient(sp.x,sp.y,0,sp.x,sp.y,50);
+    gr.addColorStop(0,hexA(TH.torch,.26*flk)); gr.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(sp.x,sp.y,50,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=TH.torch; ctx.fillRect(sp.x-2,sp.y-7,4,9);
+    ctx.fillStyle='#fff'; ctx.globalAlpha=.5;
+    ctx.fillRect(sp.x-2,sp.y-12+(Math.sin(S.tick*.2)*2|0),4,6);
+    ctx.globalAlpha=1;
+  });
+  // Zone label
+  ctx.fillStyle='rgba(5,4,10,.5)'; ctx.fillRect(W/2-80,4,160,17);
+  ctx.font='bold 9px Georgia'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillStyle=TH.acc; ctx.fillText(TH.name,W/2,12);
+}
+
+/* ══════════════════════════════════════════════════
+   DRAW & UPDATE ENEMIES
+══════════════════════════════════════════════════ */
+function updateEnemies(dt){
+  ENM.forEach(e=>{
+    if(e.dead){e.alpha=Math.max(0,e.alpha-dt*2.5);return;}
+    e.tick+=dt*60;
+    const dx=S.wx-e.x, dy=S.wy-e.y, d=dist2(e.x,e.y,S.wx,S.wy);
+    const AGGRO=150, ATK_R=34;
+
+    // ── TELEGRAPH (windup before attack) ──
+    if(e.telegraphing){
+      e.telegraphTimer-=dt;
+      if(e.telegraphTimer<=0){
+        e.telegraphing=false;
+        // Actually deal damage
+        if(d<ATK_R*1.4&&!S.blocking&&!S.dodging){
+          const dmgIn=Math.max(1,e.atk*(Math.random()*.3+.85)-S.def*.5);
+          S.hp=Math.max(0,S.hp-dmgIn);
+          updateBars();
+          addLog('d',`${e.i} -${dmgIn|0} HP`);
+          spawnVFX(S.wx,S.wy,'hit',e.col,dmgIn|0);
+        } else if(S.blocking){
+          addLog('n','🛡 Blocat!');
+        }
+      }
+    }
+
+    // ── MOVEMENT ──
+    if(d<AGGRO){
+      // Move toward player
+      const speed=e.spd*dt;
+      e.x+=dx/d*speed; e.y+=dy/d*speed;
+      // Attack attempt
+      if(d<ATK_R&&!e.telegraphing){
+        e.atkTimer-=dt;
+        if(e.atkTimer<=0){
+          e.atkTimer=e.atkCD;
+          e.telegraphing=true;
+          e.telegraphTimer=0.4; // 0.4s warning before hit
+        }
+      }
+    } else {
+      // Wander
+      if(e.tick%120<1){e.wx=(Math.random()-.5)*.6;e.wy=(Math.random()-.5)*.6;}
+      e.x+=e.wx; e.y+=e.wy;
+    }
+    // Clamp to dungeon bounds
+    e.x=Math.max(-10*TILE,Math.min(10*TILE,e.x));
+    e.y=Math.max(-9*TILE,Math.min(9*TILE,e.y));
+    e.hitFlash=Math.max(0,e.hitFlash-dt*6);
+  });
+  ENM=ENM.filter(e=>e.alpha>0);
+  if(!S.bossEngaged) spawnEnemies();
+}
+
+function drawEnemies(){
+  ENM.forEach(e=>{
+    if(e.alpha<=0) return;
+    const sp=W2S(e.x,e.y);
+    const W=GC.width,H=GC.height;
+    if(sp.x<-50||sp.x>W+50||sp.y<-50||sp.y>H+50) return;
+    ctx.save(); ctx.globalAlpha=e.alpha;
+    const bob=e.isBoss?Math.sin(e.tick*.07)*5:Math.sin(e.tick*.09+e.phase)*2.5;
+
+    // ── TELEGRAPH INDICATOR (red pulsing circle before attack) ──
+    if(e.telegraphing){
+      const tp=1-e.telegraphTimer/0.4; // 0→1
+      ctx.strokeStyle=`rgba(255,50,50,${.6*tp})`; ctx.lineWidth=2+tp*2;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y+bob,22+tp*8,0,Math.PI*2); ctx.stroke();
+      // Red warning tint on enemy
+      ctx.fillStyle=`rgba(255,0,0,${.3*tp})`;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y+bob,20,0,Math.PI*2); ctx.fill();
+    }
+
+    // Shadow
+    const sr=e.isBoss?22:12;
+    ctx.fillStyle='rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.ellipse(sp.x,sp.y+bob+(e.isBoss?30:18),sr,sr*.35,0,0,Math.PI*2); ctx.fill();
+
+    // Aggro indicator (faint red ring when chasing)
+    const dd=dist2(S.wx,S.wy,e.x,e.y);
+    if(dd<150&&!e.telegraphing){
+      ctx.strokeStyle='rgba(255,30,30,.18)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y+bob,e.isBoss?30:20,0,Math.PI*2); ctx.stroke();
+    }
+
+    // Hit flash overlay
+    if(e.hitFlash>0){
+      ctx.fillStyle=`rgba(255,255,255,${e.hitFlash*.6})`;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y+bob,e.isBoss?28:18,0,Math.PI*2); ctx.fill();
+    }
+
+    // HP bar
+    const bw=e.isBoss?50:26, bh=e.isBoss?6:3;
+    const bx=sp.x-bw/2, by=sp.y+bob-(e.isBoss?52:26);
+    ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(bx,by,bw,bh);
+    ctx.fillStyle=e.hp/e.max>.5?'#2d9c2d':'#c0392b';
+    ctx.fillRect(bx,by,bw*(e.hp/e.max),bh);
+
+    // Sprite
+    const sz=e.isBoss?40:22;
+    ctx.font=`${sz+bob|0}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(e.i,sp.x,sp.y+bob);
+
+    // Boss crown
+    if(e.isBoss){
+      ctx.font='16px serif'; ctx.fillText('👑',sp.x,sp.y+bob-50);
+    }
+
+    ctx.restore();
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   VFX SYSTEM (projectiles, hit splashes, auras)
+══════════════════════════════════════════════════ */
+function spawnVFX(wx,wy,type,col,val,tx,ty){
+  VFX.push({wx,wy,type,col,val:val||0,tx:tx||wx,ty:ty||wy,
+    t:0, life:type==='projectile'?.8:type==='aoe'?1.0:.5,
+    alpha:1,r:0});
+}
+
+function updateVFX(dt){
+  VFX.forEach(v=>{
+    v.t+=dt;
+    v.alpha=1-v.t/v.life;
+    if(v.type==='projectile'){
+      // Move toward target
+      const dx=v.tx-v.wx,dy=v.ty-v.wy,d=dist2(v.wx,v.wy,v.tx,v.ty);
+      if(d>4){const spd=(d/v.life)*dt;v.wx+=dx/d*spd;v.wy+=dy/d*spd;}
+    }
+    if(v.type==='aoe') v.r=lerp(0,80,v.t/v.life);
+  });
+  VFX=VFX.filter(v=>v.t<v.life);
+}
+
+function drawVFX(){
+  VFX.forEach(v=>{
+    const sp=W2S(v.wx,v.wy);
+    ctx.save(); ctx.globalAlpha=Math.max(0,v.alpha);
+    if(v.type==='projectile'){
+      // Draw projectile dot with trail
+      const grd=ctx.createRadialGradient(sp.x,sp.y,0,sp.x,sp.y,10);
+      grd.addColorStop(0,v.col); grd.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(sp.x,sp.y,10,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(sp.x,sp.y,4,0,Math.PI*2); ctx.fill();
+    } else if(v.type==='aoe'){
+      ctx.strokeStyle=v.col; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,v.r,0,Math.PI*2); ctx.stroke();
+    } else if(v.type==='slash'){
+      // Slash arc
+      ctx.strokeStyle=v.col; ctx.lineWidth=3;
+      ctx.beginPath();
+      ctx.arc(sp.x,sp.y,25,-.8,.8); ctx.stroke();
+      ctx.arc(sp.x,sp.y,20,-1,1); ctx.stroke();
+    } else if(v.type==='hit'){
+      // Hit sparks
+      for(let i=0;i<5;i++){
+        const a=i/5*Math.PI*2, r=15*v.alpha;
+        ctx.strokeStyle=v.col; ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.moveTo(sp.x+Math.cos(a)*4,sp.y+Math.sin(a)*4);
+        ctx.lineTo(sp.x+Math.cos(a)*r,sp.y+Math.sin(a)*r);
+        ctx.stroke();
+      }
+    } else if(v.type==='freeze'){
+      ctx.strokeStyle='#88ccff'; ctx.lineWidth=2;
+      for(let i=0;i<6;i++){
+        const a=i/6*Math.PI*2;
+        ctx.beginPath(); ctx.moveTo(sp.x,sp.y);
+        ctx.lineTo(sp.x+Math.cos(a)*22*v.alpha,sp.y+Math.sin(a)*22*v.alpha); ctx.stroke();
+      }
+    } else if(v.type==='drain'){
+      // Spiral drain effect toward player
+      ctx.strokeStyle='#cc44ff'; ctx.lineWidth=1.5;
+      const pts=12;
+      ctx.beginPath();
+      for(let i=0;i<pts;i++){
+        const p=i/pts, a=p*Math.PI*4+v.t*3, r=(1-p)*30;
+        const px2=sp.x+Math.cos(a)*r,py2=sp.y+Math.sin(a)*r;
+        i===0?ctx.moveTo(px2,py2):ctx.lineTo(px2,py2);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+}
+
+/* ══════════════════════════════════════════════════
+   DRAW PLAYER
+══════════════════════════════════════════════════ */
+function drawPlayer(){
+  const cx=GC.width/2, cy=GC.height/2;
+  const bob=Math.sin(S.tick*.1)*2;
+  const cl=CLS_DEF[S.cls];
+
+  // Blocking shield aura
+  if(S.blocking){
+    ctx.strokeStyle='rgba(91,170,212,.6)'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(cx,cy+bob,22+Math.sin(S.tick*.3)*3,0,Math.PI*2); ctx.stroke();
+  }
+  // Rage aura
+  if(S.raging){
+    const ra=.5+Math.sin(S.tick*.2)*.3;
+    ctx.strokeStyle=`rgba(232,135,79,${ra})`; ctx.lineWidth=2;
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.arc(cx,cy+bob,26,0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Dodge blur
+  if(S.dodging){
+    ctx.fillStyle='rgba(111,186,135,.15)';
+    ctx.beginPath(); ctx.arc(cx,cy+bob,22,0,Math.PI*2); ctx.fill();
+  }
+
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,.38)';
+  ctx.beginPath(); ctx.ellipse(cx,cy+20,13,5,0,0,Math.PI*2); ctx.fill();
+
+  // Glow
+  const gr=ctx.createRadialGradient(cx,cy,0,cx,cy,34);
+  gr.addColorStop(0,hexA(cl.col,.18)); gr.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(cx,cy,34,0,Math.PI*2); ctx.fill();
+
+  // Sprite
+  ctx.font='26px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(cl.ico,cx,cy+bob-3);
+
+  // Selection ring
+  ctx.strokeStyle=cl.col; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.arc(cx,cy+bob,16,0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/* ══════════════════════════════════════════════════
+   DRAW VIGNETTE
+══════════════════════════════════════════════════ */
+function drawVignette(){
+  const cx=GC.width/2,cy=GC.height/2;
+  const R=Math.max(GC.width,GC.height)*.7;
+  const gr=ctx.createRadialGradient(cx,cy,R*.12,cx,cy,R);
+  gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.82)');
+  ctx.fillStyle=gr; ctx.fillRect(0,0,GC.width,GC.height);
+}
+
+/* ══════════════════════════════════════════════════
+   MAIN GAME LOOP
+══════════════════════════════════════════════════ */
+let RAF=null, lastTime=0;
+function gameLoop(ts){
+  const dt=Math.min((ts-lastTime)/1000,.05);
+  lastTime=ts;
+  S.tick+=dt*60;
+
+  // Camera lerp
+  S.cx=lerp(S.cx,S.wx,.1); S.cy=lerp(S.cy,S.wy,.1);
+
+  // Player move (active only)
+  if(S.mode==='active'&&S.jActive){
+    const spd=2.8*CLS_DEF[S.cls].spd;
+    const nx=S.wx+S.jx*spd, ny=S.wy+S.jy*spd;
+    // Clamp to dungeon
+    S.wx=Math.max(-9.5*TILE,Math.min(9.5*TILE,nx));
+    S.wy=Math.max(-8.5*TILE,Math.min(8.5*TILE,ny));
+  }
+
+  // Buff timers
+  if(S.raging){S.rageTimer-=dt;if(S.rageTimer<=0){S.raging=false;S.atk=CLS_DEF[S.cls].atk+(S.lv-1)*CLS_DEF[S.cls].atkLv;}}
+  if(S.blocking){S.blockTimer-=dt;if(S.blockTimer<=0)S.blocking=false;}
+  if(S.dodging){S.dodgeTimer-=dt;if(S.dodgeTimer<=0)S.dodging=false;}
+
+  updateEnemies(dt);
+  updateVFX(dt);
+
+  // Auto-attack timer
+  S.autoTimer-=dt;
+  if(S.autoTimer<=0){
+    S.autoTimer=1.5/CLS_DEF[S.cls].spd;
+    doAutoAttack();
+  }
+
+  // Draw
+  ctx.clearRect(0,0,GC.width,GC.height);
+  drawDungeon();
+  drawVFX();
+  drawEnemies();
+  drawPlayer();
+  drawVignette();
+
+  // Idle display update
+  if(S.mode==='idle'){
+    updateIdleDisplay();
+  }
+
+  RAF=requestAnimationFrame(gameLoop);
+}
+
+/* ══════════════════════════════════════════════════
+   AUTO ATTACK
+══════════════════════════════════════════════════ */
+function doAutoAttack(){
+  const cl=CLS_DEF[S.cls];
+  const sk=cl.sk[0];
+  // Find nearest enemy
+  let tgt=null, minD=9999;
+  ENM.forEach(e=>{if(e.dead)return;const d=dist2(e.x,e.y,S.wx,S.wy);if(d<minD){minD=d;tgt=e;}});
+  if(!tgt) return;
+
+  const dmg=Math.max(1,S.atk*sk.dmg*(Math.random()*.3+.85)*(S.raging?2:1)-tgt.def*.4);
+
+  // Spawn visual projectile toward target
+  if(sk.type==='ranged'||sk.type==='melee'){
+    spawnVFX(S.wx,S.wy,'projectile',cl.col,0,tgt.x,tgt.y);
+  } else if(sk.type==='aoe'){
+    spawnVFX(S.wx,S.wy,'aoe',cl.col,0);
+  }
+
+  // Delayed hit (matches projectile travel)
+  const tgtRef=tgt;
+  setTimeout(()=>{
+    if(!tgtRef.dead){
+      hitEnemy(tgtRef,dmg);
+      spawnVFX(tgtRef.x,tgtRef.y,'slash',cl.col,dmg);
+      if(S.mode==='active')spawnDmgLabel(dmg|0,cl.col,tgtRef.x,tgtRef.y);
+    }
+  },150);
+}
+
+function hitEnemy(e,dmg){
+  if(e.dead) return;
+  e.hp=Math.max(0,e.hp-dmg);
+  e.hitFlash=1;
+  if(e.hp<=0){
+    e.dead=true;
+    S.kills++;
+    S.iKills++;
+    const gReward=10+Math.floor(Math.random()*15)*(S.zone);
+    const xpReward=30+Math.floor(Math.random()*20)*(S.zone);
+    S.gold+=gReward;
+    S.xp+=xpReward;
+    document.getElementById('VG').textContent=S.gold.toLocaleString();
+    S.questProg=Math.min(100,S.questProg+Math.floor(100/S.killsGoal));
+    document.getElementById('QF').style.width=S.questProg+'%';
+    if(S.mode==='active')addLog('x',`✓ +${gReward}g +${xpReward}xp`);
+    checkLevelUp();
+    // Respawn
+    setTimeout(()=>{ if(!S.bossEngaged) ENM.push(mkEnemy(false)); },3500);
+  }
+  if(e.isBoss){
+    S.bossHp=e.hp/e.max*100;
+    document.getElementById('H_BB').style.width=S.bossHp+'%';
+    document.getElementById('H_BP').textContent=`FAZA ${S.bossHp>60?'I':S.bossHp>30?'II':'III'} · ${e.hp|0}/${e.max|0} HP`;
+    if(e.dead){
+      S.bossEngaged=false;
+      S.gold+=200*S.zone; S.xp+=300*S.zone;
+      document.getElementById('VG').textContent=S.gold.toLocaleString();
+      addLog('b',`🏆 BOSS ÎNFRÂNT! +${200*S.zone}g`);
+      checkLevelUp();
+      // Advance zone
+      if(S.zone<5){ S.zone++; S.zoneLv=1; S.bossHp=100; updateZoneBadge(); }
+    }
+  }
+  updateBars();
+}
+
+/* ══════════════════════════════════════════════════
+   SKILL USE (manual)
+══════════════════════════════════════════════════ */
+function useSkill(idx){
+  if(S.mode!=='active') return;
+  const btn=document.getElementById('SK'+idx);
+  if(btn.classList.contains('ON_CD')) return;
+  const sk=CLS_DEF[S.cls].sk[idx];
+  if(!sk||S.mp<sk.mp){ addLog('n','❌ Mana insuficientă'); return; }
+  S.mp=Math.max(0,S.mp-sk.mp);
+
+  // Find nearest
+  let tgt=null,minD=9999;
+  ENM.forEach(e=>{if(e.dead)return;const d=dist2(e.x,e.y,S.wx,S.wy);if(d<minD){minD=d;tgt=e;}});
+
+  const skDmg=Math.max(1,S.atk*sk.dmg*(Math.random()*.25+.9)*(S.raging?2:1));
+
+  switch(sk.type){
+    case 'melee':
+    case 'ranged':
+    case 'burst':
+      if(tgt){
+        spawnVFX(S.wx,S.wy,'projectile',sk.col,0,tgt.x,tgt.y);
+        setTimeout(()=>{if(!tgt.dead){hitEnemy(tgt,skDmg);spawnVFX(tgt.x,tgt.y,'slash',sk.col);spawnDmgLabel(skDmg|0,sk.col,tgt.x,tgt.y);}},120);
+        addLog('d',`${sk.i} ${sk.n}: ${skDmg|0}`);
+      } break;
+    case 'aoe':
+      spawnVFX(S.wx,S.wy,'aoe',sk.col,0);
+      ENM.forEach(e=>{if(e.dead||dist2(e.x,e.y,S.wx,S.wy)>100)return;
+        hitEnemy(e,skDmg*.7);spawnDmgLabel(skDmg*.7|0,sk.col,e.x,e.y);});
+      addLog('d',`${sk.i} ${sk.n}: AoE ${skDmg*.7|0}`); break;
+    case 'buff':
+      S.raging=true; S.rageTimer=sk.dur;
+      S.atk*=2; spawnVFX(S.wx,S.wy,'aoe','#ff8844',0);
+      addLog('b',`${sk.i} RAGE! ATK ×2 pentru ${sk.dur}s`); break;
+    case 'defense':
+      S.blocking=true; S.blockTimer=sk.dur;
+      spawnVFX(S.wx,S.wy,'aoe','#5baad4',0);
+      addLog('h',`${sk.i} BLOCK activ ${sk.dur}s`); break;
+    case 'evade':
+      S.dodging=true; S.dodgeTimer=sk.dur;
+      spawnVFX(S.wx,S.wy,'aoe','#aaffcc',0);
+      addLog('h',`${sk.i} DODGE ${sk.dur}s`); break;
+    case 'freeze':
+      if(tgt){
+        spawnVFX(tgt.x,tgt.y,'freeze','#88ccff');
+        tgt.spd=0; setTimeout(()=>{if(!tgt.dead)tgt.spd=ETYPES[0].spd;},sk.dur*1000);
+        hitEnemy(tgt,skDmg); spawnDmgLabel(skDmg|0,'#88ccff',tgt.x,tgt.y);
+        addLog('d',`${sk.i} FROST: congelat ${sk.dur}s`);
+      } break;
+    case 'chain':
+      let last=tgt,hits=0;
+      const chain=()=>{if(!last||hits>=3)return;
+        hitEnemy(last,skDmg*.8);spawnVFX(last.x,last.y,'projectile',sk.col,0,last.x+30,last.y);
+        spawnDmgLabel(skDmg*.8|0,sk.col,last.x,last.y);hits++;
+        const next=ENM.filter(e=>!e.dead&&e!==last).sort((a,b)=>dist2(a.x,a.y,last.x,last.y)-dist2(b.x,b.y,last.x,last.y))[0];
+        if(next){last=next;setTimeout(chain,200);}
+      };
+      if(tgt){chain();addLog('d',`${sk.i} CHAIN: ×3`);}
+      break;
+    case 'dot':
+      if(tgt){
+        const dotDmg=skDmg*.25;
+        let dotTicks=0;
+        const dotInt=setInterval(()=>{if(tgt.dead||dotTicks>=8){clearInterval(dotInt);return;}
+          hitEnemy(tgt,dotDmg);spawnVFX(tgt.x,tgt.y,'hit',sk.col);dotTicks++;},1000);
+        addLog('d',`${sk.i} POISON: ${sk.dur}s DoT`);
+      } break;
+    case 'drain':
+      if(tgt){
+        spawnVFX(tgt.x,tgt.y,'drain','#cc44ff');
+        hitEnemy(tgt,skDmg);
+        const heal=skDmg*.4; S.hp=Math.min(S.hpMax,S.hp+heal);
+        spawnDmgLabel(skDmg|0,sk.col,tgt.x,tgt.y);
+        spawnDmgLabel('+'+heal|0,'#2d9c6b',S.wx,S.wy);
+        addLog('h',`${sk.i} DRAIN: +${heal|0} HP`);
+      } break;
+  }
+  updateBars();
+  startCD(idx,sk.cd);
+}
+
+function startCD(idx,sec){
+  const btn=document.getElementById('SK'+idx);
+  const cdEl=document.getElementById('SC'+idx);
+  btn.classList.add('ON_CD');
+  let r=Math.ceil(sec); cdEl.textContent=r+'s';
+  const t=setInterval(()=>{r--;cdEl.textContent=r+'s';if(r<=0){clearInterval(t);btn.classList.remove('ON_CD');}},1000);
+}
+
+/* ══════════════════════════════════════════════════
+   DAMAGE LABELS (world-space, converted to screen)
+══════════════════════════════════════════════════ */
+function spawnDmgLabel(val,col,wx,wy){
+  const sp=W2S(wx,wy);
+  const el=document.createElement('div');
+  el.className='DMG';
+  el.textContent=(typeof val==='string'?val:(val>0?'-'+val:val));
+  el.style.cssText=`color:${col};font-size:${Math.abs(val)>150?18:13}px;`+
+    `left:${sp.x-10+Math.random()*20}px;top:${sp.y-28+Math.random()*10}px;`;
+  document.getElementById('S_GAME').appendChild(el);
+  setTimeout(()=>el.remove(),750);
+}
+
+/* ══════════════════════════════════════════════════
+   LEVEL / XP SYSTEM
+══════════════════════════════════════════════════ */
+function checkLevelUp(){
+  const maxLv=ZONE_MAX_LV[S.zone-1]||50;
+  if(S.xp>=S.xpMax&&S.lv<maxLv){
+    S.xp-=S.xpMax; S.lv++;
+    S.xpMax=xpForLevel(S.lv);
+    // Recalc stats
+    const cl=CLS_DEF[S.cls];
+    S.hpMax=cl.hp+(S.lv-1)*cl.hpLv;
+    S.hp=S.hpMax; // full heal on level up
+    S.mpMax=cl.mp+(S.lv-1)*cl.mpLv;
+    S.mp=S.mpMax;
+    S.atk=cl.atk+(S.lv-1)*cl.atkLv;
+    S.def=cl.def+(S.lv-1)*cl.defLv;
+    S.crit=cl.crit+S.lv*.002;
+    document.getElementById('H_LVN').textContent=S.lv;
+    document.getElementById('H_CL').textContent=CLS_DEF[S.cls].name+' · LV.'+S.lv;
+    showLvBanner(S.lv);
+    addLog('x',`⬆ LEVEL UP! Lv.${S.lv}`);
+    // Check if can engage boss
+    if(S.kills>=S.killsGoal&&!S.bossEngaged) spawnBoss();
+  } else if(S.lv>=maxLv&&S.xp>=S.xpMax){
+    // Capped — cannot level more in this zone
+    S.xp=S.xpMax-1;
+    addLog('n',`⚠ Max LV.${maxLv} în Zona ${S.zone}`);
+  }
+  updateBars();
+}
+
+function showLvBanner(lv){
+  const b=document.getElementById('LV_BANNER');
+  document.getElementById('LV_S').textContent='Nivel '+lv;
+  b.classList.remove('ON');
+  void b.offsetWidth;
+  b.classList.add('ON');
+  setTimeout(()=>b.classList.remove('ON'),2200);
+}
+
+/* ══════════════════════════════════════════════════
+   BOSS
+══════════════════════════════════════════════════ */
+function spawnBoss(){
+  S.bossEngaged=true;
+  // Remove normal enemies
+  ENM.forEach(e=>e.dead=true);
+  setTimeout(()=>{ENM=[];
+    const boss=mkEnemy(true);
+    boss.x=S.wx+200; boss.y=S.wy-100;
+    boss.hp=2400*S.zone; boss.max=2400*S.zone; boss.atk*=2.5; boss.def*=2; boss.spd*=.7;
+    boss.i=['🌳','🗿','💀','🐸','👑'][S.zone-1]; boss.col='#bf3030';
+    S.bossHp=100; S.bossMax=100;
+    document.getElementById('H_BB').style.width='100%';
+    document.getElementById('H_BN').textContent='☠ '+['SYLVANOTH','MARCHIZ VOSS','ARCHLICHEMANCER','BOGMOTHERA','VAEROTH'][S.zone-1];
+    document.getElementById('H_BP').textContent='FAZA I · '+boss.hp+'/'+(boss.max);
+    ENM.push(boss);
+    addLog('b','⚠ BOSS APARE!');
+  },1000);
+}
+
+/* ══════════════════════════════════════════════════
+   IDLE MODE
+══════════════════════════════════════════════════ */
+let idleSec=0;
+function startIdleLoop(){
+  idleSec=0;
+  return setInterval(()=>{
+    idleSec++;
+    // Passive gold & xp
+    const gTick=S.idleGPM/40;
+    const xpTick=S.idleXPM/40;
+    S.gold+=gTick; S.xp+=xpTick; S.iKills++;
+    document.getElementById('VG').textContent=Math.floor(S.gold).toLocaleString();
+    // Passive heal
+    S.hp=Math.min(S.hpMax,S.hp+S.hpMax*.005);
+    S.mp=Math.min(S.mpMax,S.mp+S.mpMax*.01);
+    checkLevelUp();
+    updateBars();
+    updateIdleDisplay();
+  },1500);
+}
+
+let IDLE_INT=null;
+function updateIdleDisplay(){
+  document.getElementById('IG').textContent='+'+Math.round(S.idleGPM);
+  document.getElementById('IX').textContent='+'+Math.round(S.idleXPM);
+  document.getElementById('IK').textContent=S.iKills;
+  const tix=['⚔ atacând...','💀 kill!','⚡ skill activ...','🛡 blochează...'];
+  document.getElementById('ITICK').textContent=tix[S.tick%4|0];
+}
+
+function toggleMode(){
+  const idleOv=document.getElementById('IDLE_OV');
+  const bottomHud=document.getElementById('BOTTOM_HUD');
+  if(S.mode==='active'){
+    S.mode='idle';
+    S.idleGPM=Math.round(24*S.lv*[1,1.2,2.2,3,4.5][S.zone-1]);
+    S.idleXPM=Math.round(15*S.lv*.6);
+    S.iKills=0;
+    cancelAnimationFrame(RAF); RAF=null;
+    IDLE_INT=startIdleLoop();
+    idleOv.style.display='flex';
+    bottomHud.style.opacity='0.2';
+    bottomHud.style.pointerEvents='none';
+    document.getElementById('MODE_PILL').className='I';
+    document.getElementById('MODE_PILL').innerHTML='<div id="MODE_DOT"></div><span id="MODE_LBL">MOD IDLE</span>';
+    document.getElementById('BTN_MODE').textContent='▶ ACTIV';
+  } else {
+    S.mode='active';
+    clearInterval(IDLE_INT); IDLE_INT=null;
+    idleOv.style.display='none';
+    bottomHud.style.opacity='1';
+    bottomHud.style.pointerEvents='all';
+    document.getElementById('MODE_PILL').className='A';
+    document.getElementById('MODE_PILL').innerHTML='<div id="MODE_DOT"></div><span id="MODE_LBL">MOD ACTIV</span>';
+    document.getElementById('BTN_MODE').textContent='⏸ IDLE';
+    lastTime=performance.now();
+    RAF=requestAnimationFrame(gameLoop);
+    addLog('b','▶ Mod Activ!');
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   BARS + ZONE
+══════════════════════════════════════════════════ */
+function updateBars(){
+  const hp=S.hp/S.hpMax*100, mp=S.mp/S.mpMax*100, xp=S.xp/S.xpMax*100;
+  document.getElementById('BHP').style.width=hp+'%';
+  document.getElementById('BMP').style.width=mp+'%';
+  document.getElementById('BXP').style.width=Math.min(100,xp)+'%';
+  document.getElementById('VHP').textContent=`${S.hp|0}/${S.hpMax}`;
+  document.getElementById('VMP').textContent=`${S.mp|0}/${S.mpMax}`;
+  document.getElementById('VXP').textContent=`${S.xp|0}/${S.xpMax}`;
+}
+function updateZoneBadge(){
+  document.getElementById('H_ZB').textContent=`ZONA ${S.zone} — LV.${S.lv}`;
+  document.getElementById('QM').textContent=`Ucide ${S.killsGoal} inamici în Zona ${S.zone}`;
+  S.kills=0; S.questProg=0; document.getElementById('QF').style.width='0%';
+}
+
+/* ══════════════════════════════════════════════════
+   BATTLE LOG
+══════════════════════════════════════════════════ */
+function addLog(type,txt){
+  const w=document.getElementById('H_LOG');
+  const el=document.createElement('div');
+  el.className='lg '+type; el.textContent=txt;
+  w.appendChild(el);
+  while(w.children.length>6) w.removeChild(w.firstChild);
+}
+
+/* ══════════════════════════════════════════════════
+   HUD POSITIONING (dynamic, based on screen size)
+══════════════════════════════════════════════════ */
+function positionHUD(){
+  // All HUD elements use position:fixed — no JS positioning needed
+}
+
+/* ══════════════════════════════════════════════════
+   JOYSTICK
+══════════════════════════════════════════════════ */
+function initJoystick(){
+  const B=document.getElementById('JOY_B');
+  const K=document.getElementById('JOY_K');
+  const R=29; let tid=null;
+  function mv(cx,cy){
+    const rc=B.getBoundingClientRect();
+    let dx=cx-(rc.left+rc.width/2), dy=cy-(rc.top+rc.height/2);
+    const d=Math.sqrt(dx*dx+dy*dy);
+    if(d>R){dx=dx/d*R;dy=dy/d*R;}
+    K.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+    S.jx=dx/R; S.jy=dy/R; S.jActive=true;
+  }
+  function up(){S.jx=0;S.jy=0;S.jActive=false;K.style.transform='translate(-50%,-50%)';tid=null;}
+  B.addEventListener('touchstart',e=>{e.preventDefault();const t=e.touches[0];tid=t.identifier;mv(t.clientX,t.clientY);},{passive:false});
+  document.addEventListener('touchmove',e=>{for(const t of e.touches)if(t.identifier===tid){mv(t.clientX,t.clientY);break;}},{passive:true});
+  document.addEventListener('touchend',e=>{for(const t of e.changedTouches)if(t.identifier===tid){up();break;}});
+  let md=false;
+  B.addEventListener('mousedown',e=>{md=true;mv(e.clientX,e.clientY);});
+  document.addEventListener('mousemove',e=>{if(md)mv(e.clientX,e.clientY);});
+  document.addEventListener('mouseup',()=>{if(md){md=false;up();}});
+}
+
+/* ══════════════════════════════════════════════════
+   CLASS SELECTION
+══════════════════════════════════════════════════ */
+function applyClass(){
+  const cl=CLS_DEF[S.cls];
+  S.hp=S.hpMax=cl.hp; S.mp=S.mpMax=cl.mp; S.atk=cl.atk; S.def=cl.def; S.crit=cl.crit;
+  S.xpMax=xpForLevel(S.lv);
+  document.getElementById('H_PORT').textContent=cl.ico;
+  document.getElementById('H_NM').textContent=cl.name;
+  document.getElementById('H_CL').textContent=cl.name+' · LV.'+S.lv;
+  cl.sk.forEach((sk,i)=>{
+    document.getElementById('SI'+i).textContent=sk.i;
+    document.getElementById('SN'+i).textContent=sk.n;
+    document.getElementById('SC'+i).textContent=sk.cd+'s';
+  });
+  // Update skill button colors
+  const cols=['#e8874f','#5baad4','#c8a44a','#bf3030'];
+  cl.sk.forEach((sk,i)=>{
+    document.getElementById('SK'+i).style.borderColor=sk.col||cols[i];
+  });
+  updateBars();
+}
+
+/* ══════════════════════════════════════════════════
+   SCREEN NAVIGATION
+══════════════════════════════════════════════════ */
+function goTo(id){
+  const cv=document.getElementById('COVER');
+  cv.style.opacity='1'; cv.style.transition='opacity .28s';
+  setTimeout(()=>{
+    document.querySelectorAll('.SCR').forEach(s=>s.classList.remove('ON'));
+    // Stop loops
+    cancelAnimationFrame(RAF); RAF=null;
+    clearInterval(IDLE_INT); IDLE_INT=null;
+    cancelAnimationFrame(menuRAF); menuRAF=null;
+    document.getElementById(id).classList.add('ON');
+    cv.style.opacity='0';
+    // Show/hide game HUD layer
+    const gameHUD = document.getElementById('GAME_HUD');
+    gameHUD.style.display = (id==='S_GAME') ? 'block' : 'none';
+    if(id==='S_GAME'){
+      resizeGame(); positionHUD();
+      S.mode='active';
+      document.getElementById('IDLE_OV').style.display='none';
+      document.getElementById('BOTTOM_HUD').style.opacity='1';
+      document.getElementById('BOTTOM_HUD').style.pointerEvents='all';
+      document.getElementById('MODE_PILL').className='A';
+      document.getElementById('MODE_PILL').innerHTML='<div id="MODE_DOT"></div><span>MOD ACTIV</span>';
+      document.getElementById('BTN_MODE').textContent='⏸ IDLE';
+      applyClass(); updateBars(); updateZoneBadge();
+      ENM=[]; spawnEnemies();
+      addLog('b','⚔ '+ZONE_THEMES[S.zone-1].name);
+      addLog('n','🗡 Ucide '+S.killsGoal+' inamici pentru boss');
+      lastTime=performance.now();
+      RAF=requestAnimationFrame(gameLoop);
+    }
+    if(id==='S_MENU'){drawMenuBG();}
+  },280);
+}
+
+/* ══════════════════════════════════════════════════
+   EVENTS
+══════════════════════════════════════════════════ */
+document.getElementById('B_NEW').addEventListener('click',()=>goTo('S_CLASS'));
+document.getElementById('B_CONT').addEventListener('click',()=>{
+  goTo('S_GAME');
+  setTimeout(()=>document.getElementById('OFF_POP').classList.add('ON'),900);
+});
+document.getElementById('B_MAP').addEventListener('click',()=>alert('Harta lumii — în curând!'));
+document.getElementById('B_OK').addEventListener('click',()=>goTo('S_GAME'));
+document.getElementById('B_BK').addEventListener('click',()=>goTo('S_MENU'));
+document.getElementById('BTN_MODE').addEventListener('click',toggleMode);
+document.getElementById('I_RES').addEventListener('click',toggleMode);
+document.getElementById('BTN_MENU').addEventListener('click',()=>goTo('S_MENU'));
+document.getElementById('OFF_COL').addEventListener('click',()=>{
+  S.gold+=6320; document.getElementById('VG').textContent=S.gold.toLocaleString();
+  document.getElementById('OFF_POP').classList.remove('ON');
+  addLog('b','🌙 +6,320g colectat!');
+});
+
+// Skill buttons — both click and touch
+[0,1,2,3].forEach(i=>{
+  const btn=document.getElementById('SK'+i);
+  btn.addEventListener('click',()=>useSkill(i));
+  btn.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();useSkill(i);},{passive:false});
+});
+
+// Class card selection
+document.querySelectorAll('.CC').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.querySelectorAll('.CC').forEach(x=>x.classList.remove('SEL'));
+    c.classList.add('SEL');
+    S.cls=c.dataset.cls;
+  });
+  c.addEventListener('touchend',e=>{e.preventDefault();
+    document.querySelectorAll('.CC').forEach(x=>x.classList.remove('SEL'));
+    c.classList.add('SEL'); S.cls=c.dataset.cls;
+  },{passive:false});
+});
+
+window.addEventListener('resize',()=>{resizeGame();resizeMenu();positionHUD();});
+
+/* ══════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════ */
+initJoystick();
+drawMenuBG();
+// Pre-apply warrior
+S.cls='warrior'; applyClass();
+</script>
+</body>
+</html>
